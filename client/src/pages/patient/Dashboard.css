@@ -1,0 +1,190 @@
+/* ═══════════════════════════════════════════════════════════
+   Patient Dashboard Styles
+   ═══════════════════════════════════════════════════════════ */
+
+.dashboard {
+  padding: 32px 0 60px;
+}
+
+/* ─── Health ID Banner ─────────────────────────────────── */
+
+.health-id-banner {
+  background: linear-gradient(135deg, #004d99 0%, #0066cc 60%, #0284c7 100%);
+  color: #fff;
+  border-radius: var(--radius-lg);
+  padding: 32px 36px;
+  margin-bottom: 32px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  box-shadow: var(--shadow-lg);
+}
+
+.health-id-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(4px);
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  margin-bottom: 12px;
+}
+
+.health-id-number {
+  font-size: 2.4rem;
+  font-weight: 900;
+  letter-spacing: 3px;
+  color: #ffffff;
+  font-family: monospace;
+  margin-bottom: 10px;
+}
+
+.health-id-subtext {
+  font-size: 0.95rem;
+  opacity: 0.9;
+  max-width: 520px;
+  line-height: 1.5;
+  margin-bottom: 18px;
+}
+
+.patient-demographics-row {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.demo-item {
+  font-size: 0.88rem;
+}
+
+.demo-label {
+  opacity: 0.75;
+  margin-right: 6px;
+}
+
+.demo-val {
+  font-weight: 700;
+}
+
+.health-qr-section {
+  background: #ffffff;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: var(--shadow-md);
+  min-width: 150px;
+}
+
+.patient-qr-image {
+  width: 140px;
+  height: 140px;
+  display: block;
+}
+
+.qr-caption {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin-top: 6px;
+  text-transform: uppercase;
+}
+
+/* ─── Metric Cards ──────────────────────────────────────── */
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 20px;
+  margin-bottom: 32px;
+}
+
+.dashboard-card {
+  padding: 24px 20px;
+  position: relative;
+}
+
+.card-stat-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+  margin-bottom: 14px;
+}
+
+.icon-records { background: #e0f2fe; color: #0284c7; }
+.icon-visits { background: #dcfce7; color: #16a34a; }
+.icon-prescriptions { background: #fef3c7; color: #d97706; }
+.icon-health { background: #f3e8ff; color: #9333ea; }
+
+.dashboard-card h3 {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.stat-number {
+  font-size: 1.9rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.card-desc {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+/* ─── Timeline Placeholder ──────────────────────────────── */
+
+.dashboard-timeline-card {
+  padding: 28px;
+}
+
+.timeline-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.timeline-empty-state {
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+}
+
+/* ─── Responsive ────────────────────────────────────────── */
+
+@media (max-width: 800px) {
+  .health-id-banner {
+    flex-direction: column;
+    text-align: center;
+    padding: 24px 20px;
+  }
+
+  .health-id-number {
+    font-size: 1.9rem;
+  }
+
+  .patient-demographics-row {
+    justify-content: center;
+  }
+
+  .health-qr-section {
+    margin-top: 10px;
+  }
+}

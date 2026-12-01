@@ -1,0 +1,112 @@
+{
+  "info": {
+    "name": "MediVault API v1",
+    "description": "Unified Lifetime Patient Health Record Platform - Complete REST API Collection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api/v1" },
+    { "key": "token", "value": "" },
+    { "key": "healthId", "value": "MV-TQ6K-BXDG" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "1. Health & Auth",
+      "item": [
+        { "name": "Health Check", "request": { "method": "GET", "url": "{{baseUrl}}/health" } },
+        {
+          "name": "Register Patient",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Anita\",\n  \"lastName\": \"Rao\",\n  \"email\": \"anita.rao@example.com\",\n  \"password\": \"Password@123\",\n  \"dateOfBirth\": \"1992-05-10\",\n  \"gender\": \"FEMALE\",\n  \"bloodGroup\": \"B+\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"dr.sharma@apollo.com\",\n  \"password\": \"Doctor@123456\"\n}"
+            }
+          }
+        },
+        { "name": "Get Current User", "request": { "method": "GET", "url": "{{baseUrl}}/auth/me" } }
+      ]
+    },
+    {
+      "name": "2. Patients",
+      "item": [
+        { "name": "Public Verify Health ID (QR)", "request": { "method": "GET", "url": "{{baseUrl}}/patients/verify/{{healthId}}" } },
+        { "name": "Search Patients", "request": { "method": "GET", "url": "{{baseUrl}}/patients/search?q={{healthId}}" } },
+        {
+          "name": "Detect Duplicate Identity",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/patients/detect-duplicate",
+            "body": { "mode": "raw", "raw": "{\n  \"firstName\": \"Ramesh\",\n  \"lastName\": \"Patel\",\n  \"dateOfBirth\": \"1988-06-15\"\n}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Organizations",
+      "item": [
+        { "name": "List Organizations", "request": { "method": "GET", "url": "{{baseUrl}}/organizations" } },
+        {
+          "name": "Register New Facility",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/organizations/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"City Care Diagnostic Lab\",\n  \"type\": \"DIAGNOSTIC_LAB\",\n  \"registrationNo\": \"LAB-KA-2026-101\",\n  \"email\": \"info@citycarelab.com\",\n  \"phone\": \"+91 80 2222 3333\",\n  \"address\": \"MG Road\",\n  \"city\": \"Bengaluru\",\n  \"state\": \"Karnataka\",\n  \"pincode\": \"560001\",\n  \"adminFirstName\": \"Suresh\",\n  \"adminLastName\": \"Menon\",\n  \"adminEmail\": \"admin@citycarelab.com\",\n  \"adminPassword\": \"LabAdmin@123\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Medical History, Duplicate Check & AI",
+      "item": [
+        { "name": "Patient My History", "request": { "method": "GET", "url": "{{baseUrl}}/medical-records/my-history" } },
+        { "name": "Doctor View Patient History", "request": { "method": "GET", "url": "{{baseUrl}}/medical-records/patient/{{healthId}}" } },
+        { "name": "Compare Lab Reports", "request": { "method": "GET", "url": "{{baseUrl}}/medical-records/patient/{{healthId}}/compare?test=CBC" } },
+        {
+          "name": "Check Duplicate Test",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/medical-records/check-duplicate-test",
+            "body": { "mode": "raw", "raw": "{\n  \"patientHealthId\": \"{{healthId}}\",\n  \"testName\": \"CBC\",\n  \"lookbackDays\": 30\n}" }
+          }
+        },
+        { "name": "AI History Summary", "request": { "method": "POST", "url": "{{baseUrl}}/medical-records/patient/{{healthId}}/ai-summary" } }
+      ]
+    },
+    {
+      "name": "5. Consent, Notifications & Admin",
+      "item": [
+        { "name": "My Access Requests", "request": { "method": "GET", "url": "{{baseUrl}}/access-requests/my-requests" } },
+        { "name": "My Consents", "request": { "method": "GET", "url": "{{baseUrl}}/consents/my-consents" } },
+        { "name": "Patient Access History", "request": { "method": "GET", "url": "{{baseUrl}}/consents/access-history" } },
+        { "name": "Patient Notifications", "request": { "method": "GET", "url": "{{baseUrl}}/notifications" } },
+        { "name": "Super Admin Stats", "request": { "method": "GET", "url": "{{baseUrl}}/admin/stats" } },
+        { "name": "Super Admin Audit Logs", "request": { "method": "GET", "url": "{{baseUrl}}/audit" } }
+      ]
+    }
+  ]
+}

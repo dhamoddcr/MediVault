@@ -1,0 +1,569 @@
+// Prisma Schema for MediVault
+// Phase 1: Foundation schema with Users, Roles, and basic structure
+// Additional models will be added in subsequent phases.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ═══════════════════════════════════════════════════════════
+// IDENTITY & AUTHENTICATION
+// ═══════════════════════════════════════════════════════════
+
+/// Core user account for authentication
+model User {
+  id            String    @id @default(uuid()) @db.Uuid
+  email         String    @unique @db.VarChar(255)
+  passwordHash  String    @map("password_hash") @db.VarChar(255)
+  firstName     String    @map("first_name") @db.VarChar(100)
+  lastName      String    @map("last_name") @db.VarChar(100)
+  phone         String?   @db.VarChar(20)
+  role          Role      @default(PATIENT)
+  isActive      Boolean   @default(true) @map("is_active")
+  isVerified    Boolean   @default(false) @map("is_verified")
+  lastLoginAt   DateTime? @map("last_login_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  patient                Patient?
+  organizationMembers    OrganizationMember[]
+  auditEvents            AuditEvent[]
+
+  @@map("users")
+}
+
+enum Role {
+  SUPER_ADMIN
+  HOSPITAL_ADMIN
+  DOCTOR
+  LAB_PROFESSIONAL
+  RADIOLOGY_PROFESSIONAL
+  OTHER_PROFESSIONAL
+  PATIENT
+}
+
+// ═══════════════════════════════════════════════════════════
+// PATIENT IDENTITY
+// ═══════════════════════════════════════════════════════════
+
+/// Patient profile linked to their permanent Health ID
+model Patient {
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String    @unique @map("user_id") @db.Uuid
+  healthId        String    @unique @map("health_id") @db.VarChar(14)
+  dateOfBirth     DateTime  @map("date_of_birth") @db.Date
+  gender          Gender
+  bloodGroup      String?   @map("blood_group") @db.VarChar(5)
+  address         String?   @db.Text
+  city            String?   @db.VarChar(100)
+  state           String?   @db.VarChar(100)
+  pincode         String?   @db.VarChar(10)
+  emergencyName   String?   @map("emergency_contact_name") @db.VarChar(200)
+  emergencyPhone  String?   @map("emergency_contact_phone") @db.VarChar(20)
+  qrCodeData      String?   @map("qr_code_data") @db.Text
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  encounters        Encounter[]
+  diagnoses         Diagnosis[]
+  prescriptions     Prescription[]
+  labReports        LabReport[]
+  imagingReports    ImagingReport[]
+  medicalDocuments  MedicalDocument[]
+  allergies         Allergy[]
+  immunizations     Immunization[]
+  consents          Consent[]
+  accessRequests    AccessRequest[]
+  notifications     Notification[]
+
+  @@map("patients")
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+// ═══════════════════════════════════════════════════════════
+// HEALTHCARE NETWORK
+// ═══════════════════════════════════════════════════════════
+
+/// Healthcare organization (hospital, clinic, lab, etc.)
+model Organization {
+  id                String             @id @default(uuid()) @db.Uuid
+  name              String             @db.VarChar(300)
+  type              OrganizationType
+  registrationNo    String             @unique @map("registration_no") @db.VarChar(100)
+  email             String             @unique @db.VarChar(255)
+  phone             String             @db.VarChar(20)
+  address           String             @db.Text
+  city              String             @db.VarChar(100)
+  state             String             @db.VarChar(100)
+  pincode           String             @db.VarChar(10)
+  website           String?            @db.VarChar(255)
+  isVerified        Boolean            @default(false) @map("is_verified")
+  verifiedAt        DateTime?          @map("verified_at")
+  verifiedBy        String?            @map("verified_by") @db.Uuid
+  isActive          Boolean            @default(true) @map("is_active")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+
+  // Relations
+  members           OrganizationMember[]
+  departments       Department[]
+  encounters        Encounter[]
+  labReports        LabReport[]
+  imagingReports    ImagingReport[]
+  medicalDocuments  MedicalDocument[]
+  consents          Consent[]
+  accessRequests    AccessRequest[]
+
+  @@map("organizations")
+}
+
+enum OrganizationType {
+  PRIVATE_HOSPITAL
+  GOVERNMENT_HOSPITAL
+  CLINIC
+  MULTISPECIALITY_HOSPITAL
+  DIAGNOSTIC_LAB
+  RADIOLOGY_CENTRE
+  SPECIALIST_CLINIC
+  OTHER
+}
+
+/// Staff member within an organization
+model OrganizationMember {
+  id              String     @id @default(uuid()) @db.Uuid
+  userId          String     @map("user_id") @db.Uuid
+  organizationId  String     @map("organization_id") @db.Uuid
+  departmentId    String?    @map("department_id") @db.Uuid
+  designation     String     @db.VarChar(200)
+  specialization  String?    @db.VarChar(200)
+  licenseNo       String?    @map("license_no") @db.VarChar(100)
+  isActive        Boolean    @default(true) @map("is_active")
+  joinedAt        DateTime   @default(now()) @map("joined_at")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  // Relations
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  department      Department?   @relation(fields: [departmentId], references: [id])
+  encounters      Encounter[]   @relation("doctor_encounters")
+  diagnoses       Diagnosis[]
+  prescriptions   Prescription[]
+  labReports      LabReport[]
+  imagingReports  ImagingReport[]
+
+  @@unique([userId, organizationId])
+  @@map("organization_members")
+}
+
+/// Department within an organization
+model Department {
+  id              String     @id @default(uuid()) @db.Uuid
+  organizationId  String     @map("organization_id") @db.Uuid
+  name            String     @db.VarChar(200)
+  description     String?    @db.Text
+  isActive        Boolean    @default(true) @map("is_active")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  // Relations
+  organization    Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  members         OrganizationMember[]
+  encounters      Encounter[]
+
+  @@unique([organizationId, name])
+  @@map("departments")
+}
+
+// ═══════════════════════════════════════════════════════════
+// MEDICAL RECORDS
+// ═══════════════════════════════════════════════════════════
+
+/// A patient visit/encounter at a healthcare organization
+model Encounter {
+  id              String          @id @default(uuid()) @db.Uuid
+  patientId       String          @map("patient_id") @db.Uuid
+  organizationId  String          @map("organization_id") @db.Uuid
+  doctorId        String          @map("doctor_id") @db.Uuid
+  departmentId    String?         @map("department_id") @db.Uuid
+  type            EncounterType   @default(OUTPATIENT)
+  status          EncounterStatus @default(IN_PROGRESS)
+  chiefComplaint  String?         @map("chief_complaint") @db.Text
+  clinicalNotes   String?         @map("clinical_notes") @db.Text
+  visitDate       DateTime        @default(now()) @map("visit_date")
+  dischargeDate   DateTime?       @map("discharge_date")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+
+  // Relations
+  patient         Patient              @relation(fields: [patientId], references: [id])
+  organization    Organization         @relation(fields: [organizationId], references: [id])
+  doctor          OrganizationMember   @relation("doctor_encounters", fields: [doctorId], references: [id])
+  department      Department?          @relation(fields: [departmentId], references: [id])
+  diagnoses       Diagnosis[]
+  prescriptions   Prescription[]
+  labReports      LabReport[]
+  imagingReports  ImagingReport[]
+  medicalDocuments MedicalDocument[]
+
+  @@map("encounters")
+}
+
+enum EncounterType {
+  OUTPATIENT
+  INPATIENT
+  EMERGENCY
+  TELEMEDICINE
+  DAY_CARE
+}
+
+enum EncounterStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+/// Diagnosis recorded during an encounter
+model Diagnosis {
+  id              String     @id @default(uuid()) @db.Uuid
+  patientId       String     @map("patient_id") @db.Uuid
+  encounterId     String     @map("encounter_id") @db.Uuid
+  doctorId        String     @map("doctor_id") @db.Uuid
+  code            String?    @db.VarChar(20)       // ICD-10 code
+  name            String     @db.VarChar(500)
+  description     String?    @db.Text
+  type            DiagnosisType @default(PRELIMINARY)
+  severity        Severity?
+  notes           String?    @db.Text
+  diagnosedAt     DateTime   @default(now()) @map("diagnosed_at")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  // Relations
+  patient         Patient            @relation(fields: [patientId], references: [id])
+  encounter       Encounter          @relation(fields: [encounterId], references: [id])
+  doctor          OrganizationMember @relation(fields: [doctorId], references: [id])
+
+  @@map("diagnoses")
+}
+
+enum DiagnosisType {
+  PRELIMINARY
+  CONFIRMED
+  DIFFERENTIAL
+  CHRONIC
+  RESOLVED
+}
+
+enum Severity {
+  MILD
+  MODERATE
+  SEVERE
+  CRITICAL
+}
+
+/// Prescription linked to an encounter
+model Prescription {
+  id              String     @id @default(uuid()) @db.Uuid
+  patientId       String     @map("patient_id") @db.Uuid
+  encounterId     String     @map("encounter_id") @db.Uuid
+  doctorId        String     @map("doctor_id") @db.Uuid
+  notes           String?    @db.Text
+  validUntil      DateTime?  @map("valid_until")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  // Relations
+  patient         Patient            @relation(fields: [patientId], references: [id])
+  encounter       Encounter          @relation(fields: [encounterId], references: [id])
+  doctor          OrganizationMember @relation(fields: [doctorId], references: [id])
+  items           PrescriptionItem[]
+
+  @@map("prescriptions")
+}
+
+/// Individual medicine in a prescription
+model PrescriptionItem {
+  id              String     @id @default(uuid()) @db.Uuid
+  prescriptionId  String     @map("prescription_id") @db.Uuid
+  medicineName    String     @map("medicine_name") @db.VarChar(300)
+  dosage          String     @db.VarChar(100)
+  frequency       String     @db.VarChar(100)
+  duration        String     @db.VarChar(100)
+  route           String?    @db.VarChar(50)         // Oral, IV, etc.
+  instructions    String?    @db.Text
+  createdAt       DateTime   @default(now()) @map("created_at")
+
+  // Relations
+  prescription    Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+
+  @@map("prescription_items")
+}
+
+/// Laboratory test report
+model LabReport {
+  id              String       @id @default(uuid()) @db.Uuid
+  patientId       String       @map("patient_id") @db.Uuid
+  organizationId  String       @map("organization_id") @db.Uuid
+  encounterId     String?      @map("encounter_id") @db.Uuid
+  uploadedById    String       @map("uploaded_by_id") @db.Uuid
+  category        String       @db.VarChar(100)      // e.g., "Hematology", "Biochemistry"
+  testName        String       @map("test_name") @db.VarChar(300)
+  testDate        DateTime     @map("test_date")
+  status          ReportStatus @default(PENDING)
+  performedBy     String?      @map("performed_by") @db.VarChar(200)
+  verifiedBy      String?      @map("verified_by") @db.VarChar(200)
+  notes           String?      @db.Text
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  // Relations
+  patient         Patient              @relation(fields: [patientId], references: [id])
+  organization    Organization         @relation(fields: [organizationId], references: [id])
+  encounter       Encounter?           @relation(fields: [encounterId], references: [id])
+  uploadedBy      OrganizationMember   @relation(fields: [uploadedById], references: [id])
+  observations    LabObservation[]
+  documents       MedicalDocument[]
+
+  @@map("lab_reports")
+}
+
+/// Individual test observation/result within a lab report
+model LabObservation {
+  id              String     @id @default(uuid()) @db.Uuid
+  labReportId     String     @map("lab_report_id") @db.Uuid
+  parameter       String     @db.VarChar(200)
+  value           String     @db.VarChar(100)
+  unit            String?    @db.VarChar(50)
+  referenceRange  String?    @map("reference_range") @db.VarChar(100)
+  isAbnormal      Boolean    @default(false) @map("is_abnormal")
+  notes           String?    @db.Text
+  createdAt       DateTime   @default(now()) @map("created_at")
+
+  // Relations
+  labReport       LabReport  @relation(fields: [labReportId], references: [id], onDelete: Cascade)
+
+  @@map("lab_observations")
+}
+
+/// Imaging/radiology report
+model ImagingReport {
+  id              String       @id @default(uuid()) @db.Uuid
+  patientId       String       @map("patient_id") @db.Uuid
+  organizationId  String       @map("organization_id") @db.Uuid
+  encounterId     String?      @map("encounter_id") @db.Uuid
+  uploadedById    String       @map("uploaded_by_id") @db.Uuid
+  category        String       @db.VarChar(100)      // e.g., "MRI", "CT Scan", "X-ray"
+  studyName       String       @map("study_name") @db.VarChar(300)
+  bodyPart        String?      @map("body_part") @db.VarChar(100)
+  studyDate       DateTime     @map("study_date")
+  findings        String?      @db.Text
+  impression      String?      @db.Text
+  status          ReportStatus @default(PENDING)
+  performedBy     String?      @map("performed_by") @db.VarChar(200)
+  reportedBy      String?      @map("reported_by") @db.VarChar(200)
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  // Relations
+  patient         Patient              @relation(fields: [patientId], references: [id])
+  organization    Organization         @relation(fields: [organizationId], references: [id])
+  encounter       Encounter?           @relation(fields: [encounterId], references: [id])
+  uploadedBy      OrganizationMember   @relation(fields: [uploadedById], references: [id])
+  documents       MedicalDocument[]
+
+  @@map("imaging_reports")
+}
+
+enum ReportStatus {
+  PENDING
+  COMPLETED
+  VERIFIED
+  AMENDED
+}
+
+/// Uploaded medical document / file
+model MedicalDocument {
+  id              String     @id @default(uuid()) @db.Uuid
+  patientId       String     @map("patient_id") @db.Uuid
+  organizationId  String     @map("organization_id") @db.Uuid
+  encounterId     String?    @map("encounter_id") @db.Uuid
+  labReportId     String?    @map("lab_report_id") @db.Uuid
+  imagingReportId String?    @map("imaging_report_id") @db.Uuid
+  category        String     @db.VarChar(100)
+  title           String     @db.VarChar(300)
+  description     String?    @db.Text
+  fileName        String     @map("file_name") @db.VarChar(255)
+  filePath        String     @map("file_path") @db.VarChar(500)
+  fileType        String     @map("file_type") @db.VarChar(50)
+  fileSize        Int        @map("file_size")               // bytes
+  uploadedById    String     @map("uploaded_by_id") @db.Uuid
+  isVerified      Boolean    @default(false) @map("is_verified")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  // Relations
+  patient         Patient        @relation(fields: [patientId], references: [id])
+  organization    Organization   @relation(fields: [organizationId], references: [id])
+  encounter       Encounter?     @relation(fields: [encounterId], references: [id])
+  labReport       LabReport?     @relation(fields: [labReportId], references: [id])
+  imagingReport   ImagingReport? @relation(fields: [imagingReportId], references: [id])
+
+  @@map("medical_documents")
+}
+
+/// Patient allergy record
+model Allergy {
+  id              String     @id @default(uuid()) @db.Uuid
+  patientId       String     @map("patient_id") @db.Uuid
+  allergen        String     @db.VarChar(300)
+  reaction        String?    @db.VarChar(300)
+  severity        Severity?
+  notes           String?    @db.Text
+  recordedAt      DateTime   @default(now()) @map("recorded_at")
+  createdAt       DateTime   @default(now()) @map("created_at")
+
+  // Relations
+  patient         Patient    @relation(fields: [patientId], references: [id])
+
+  @@map("allergies")
+}
+
+/// Immunization/vaccination record
+model Immunization {
+  id              String     @id @default(uuid()) @db.Uuid
+  patientId       String     @map("patient_id") @db.Uuid
+  vaccineName     String     @map("vaccine_name") @db.VarChar(300)
+  doseNumber      Int?       @map("dose_number")
+  batchNo         String?    @map("batch_no") @db.VarChar(100)
+  administeredAt  DateTime   @map("administered_at")
+  administeredBy  String?    @map("administered_by") @db.VarChar(200)
+  facility        String?    @db.VarChar(300)
+  nextDueDate     DateTime?  @map("next_due_date")
+  notes           String?    @db.Text
+  createdAt       DateTime   @default(now()) @map("created_at")
+
+  // Relations
+  patient         Patient    @relation(fields: [patientId], references: [id])
+
+  @@map("immunizations")
+}
+
+// ═══════════════════════════════════════════════════════════
+// CONSENT & ACCESS
+// ═══════════════════════════════════════════════════════════
+
+/// Consent record for cross-hospital data sharing
+model Consent {
+  id                String        @id @default(uuid()) @db.Uuid
+  patientId         String        @map("patient_id") @db.Uuid
+  organizationId    String        @map("organization_id") @db.Uuid
+  grantedTo         String        @map("granted_to") @db.Uuid     // Organization that receives access
+  status            ConsentStatus @default(PENDING)
+  purpose           String        @db.Text
+  categories        String[]      @db.VarChar(100)                 // Which record categories are shared
+  expiresAt         DateTime?     @map("expires_at")
+  grantedAt         DateTime?     @map("granted_at")
+  revokedAt         DateTime?     @map("revoked_at")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  // Relations
+  patient           Patient       @relation(fields: [patientId], references: [id])
+  organization      Organization  @relation(fields: [organizationId], references: [id])
+
+  @@map("consents")
+}
+
+enum ConsentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REVOKED
+  EXPIRED
+}
+
+/// Access request from one organization to view a patient's records
+model AccessRequest {
+  id                String              @id @default(uuid()) @db.Uuid
+  patientId         String              @map("patient_id") @db.Uuid
+  requestingOrgId   String              @map("requesting_org_id") @db.Uuid
+  requestedById     String              @map("requested_by_id") @db.Uuid   // Doctor/staff who requested
+  status            AccessRequestStatus @default(PENDING)
+  purpose           String              @db.Text
+  categories        String[]            @db.VarChar(100)
+  expiresAt         DateTime?           @map("expires_at")
+  respondedAt       DateTime?           @map("responded_at")
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+
+  // Relations
+  patient           Patient       @relation(fields: [patientId], references: [id])
+  requestingOrg     Organization  @relation(fields: [requestingOrgId], references: [id])
+
+  @@map("access_requests")
+}
+
+enum AccessRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+// ═══════════════════════════════════════════════════════════
+// AUDIT & NOTIFICATIONS
+// ═══════════════════════════════════════════════════════════
+
+/// Audit log for security tracking
+model AuditEvent {
+  id              String     @id @default(uuid()) @db.Uuid
+  userId          String?    @map("user_id") @db.Uuid
+  action          String     @db.VarChar(100)
+  resource        String     @db.VarChar(100)
+  resourceId      String?    @map("resource_id") @db.VarChar(100)
+  details         Json?
+  ipAddress       String?    @map("ip_address") @db.VarChar(45)
+  userAgent       String?    @map("user_agent") @db.Text
+  createdAt       DateTime   @default(now()) @map("created_at")
+
+  // Relations
+  user            User?      @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_events")
+}
+
+/// User notifications
+model Notification {
+  id              String     @id @default(uuid()) @db.Uuid
+  patientId       String     @map("patient_id") @db.Uuid
+  title           String     @db.VarChar(300)
+  message         String     @db.Text
+  type            String     @db.VarChar(50)   // ACCESS_REQUEST, REPORT_UPLOADED, etc.
+  isRead          Boolean    @default(false) @map("is_read")
+  metadata        Json?
+  createdAt       DateTime   @default(now()) @map("created_at")
+
+  // Relations
+  patient         Patient    @relation(fields: [patientId], references: [id])
+
+  @@index([patientId, isRead])
+  @@map("notifications")
+}
