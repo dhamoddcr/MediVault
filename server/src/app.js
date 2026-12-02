@@ -30,13 +30,26 @@ import auditRoutes from './modules/audit/audit.routes.js';
 
 const app = express();
 
+// Trust reverse proxy (Render, Nginx, etc.) so express-rate-limit & req.ip work correctly
+app.set('trust proxy', 1);
+
 // ─── Security Middleware ───────────────────────────────────────
 app.use(helmet());
 
 // ─── CORS Configuration ───────────────────────────────────────
+const allowedOrigins = (config.clientUrl || 'http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
 app.use(
   cors({
-    origin: config.clientUrl,
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin.replace(/\/+$/, ''))) {
+        return callback(null, true);
+      }
+      return callback(new Error(`CORS blocked origin: ${origin}`));
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],

@@ -12,8 +12,8 @@ const startServer = async () => {
     await prisma.$connect();
     console.log('✅ PostgreSQL connected successfully via Prisma');
 
-    // Start Express server
-    app.listen(config.port, () => {
+    // Start Express server on 0.0.0.0 for both local and cloud hosting (Render/Docker)
+    app.listen(config.port, '0.0.0.0', () => {
       console.log('═══════════════════════════════════════════════');
       console.log('   🏥 MediVault Server is Running');
       console.log('═══════════════════════════════════════════════');

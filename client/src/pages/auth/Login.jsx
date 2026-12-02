@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { getApiErrorMessage } from '../../services/api';
 import { toast } from 'react-toastify';
 import { FaEnvelope, FaLock, FaHospital, FaKey } from 'react-icons/fa';
 import './Auth.css';
@@ -49,9 +50,7 @@ function Login() {
           break;
       }
     } catch (error) {
-      const message =
-        error.response?.data?.message || 'Login failed. Please check your credentials.';
-      toast.error(message);
+      toast.error(getApiErrorMessage(error, 'Login failed. Please check your credentials.'));
     } finally {
       setLoading(false);
     }

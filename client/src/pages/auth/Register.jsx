@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { getApiErrorMessage } from '../../services/api';
 import { toast } from 'react-toastify';
 import { FaUser, FaEnvelope, FaLock, FaPhone, FaHospital, FaIdCard } from 'react-icons/fa';
 import './Auth.css';
@@ -52,11 +53,7 @@ function Register() {
       );
       navigate('/patient');
     } catch (error) {
-      const message =
-        error.response?.data?.message ||
-        error.response?.data?.errors?.join(', ') ||
-        'Registration failed. Please try again.';
-      toast.error(message);
+      toast.error(getApiErrorMessage(error, 'Registration failed. Please try again.'));
     } finally {
       setLoading(false);
     }

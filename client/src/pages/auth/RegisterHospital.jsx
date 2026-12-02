@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import api from '../../services/api';
+import api, { getApiErrorMessage } from '../../services/api';
 import { toast } from 'react-toastify';
 import { FaHospital, FaShieldAlt, FaUserTie, FaMapMarkerAlt, FaFileContract } from 'react-icons/fa';
 import './Auth.css';
@@ -53,8 +53,7 @@ function RegisterHospital() {
       );
       navigate('/login');
     } catch (err) {
-      const msg = err.response?.data?.message || 'Facility registration failed. Please review the details.';
-      toast.error(msg);
+      toast.error(getApiErrorMessage(err, 'Facility registration failed. Please review the details.'));
     } finally {
       setLoading(false);
     }
