@@ -5,12 +5,23 @@
 import app from './app.js';
 import config from './config/index.js';
 import prisma from './config/database.js';
+import { seedDatabase } from './config/seed.js';
 
 const startServer = async () => {
   try {
     // Test database connection
     await prisma.$connect();
     console.log('✅ PostgreSQL connected successfully via Prisma');
+
+    // Auto-seed initial Super Admin & demo facility on fresh databases (e.g. Render Free Tier)
+    const existingSuperAdmin = await prisma.user.findFirst({
+      where: { role: 'SUPER_ADMIN' },
+      select: { id: true },
+    });
+    if (!existingSuperAdmin) {
+      console.log('🌱 No Super Admin found — running initial database seed...');
+      await seedDatabase(prisma);
+    }
 
     // Start Express server on 0.0.0.0 for both local and cloud hosting (Render/Docker)
     app.listen(config.port, '0.0.0.0', () => {
