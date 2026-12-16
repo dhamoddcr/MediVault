@@ -442,20 +442,102 @@ class PatientService {
     const member = await getVerifiedMember(requestingUser.id);
 
     let extractedToken = qrData.trim();
+    let scannedHealthId = null;
+
     if (extractedToken.startsWith('{')) {
       try {
         const parsed = JSON.parse(extractedToken);
         if (parsed.qrToken) {
           extractedToken = String(parsed.qrToken).trim();
         } else if (parsed.healthId) {
-          throw new BadRequestError(
-            'Legacy static QR detected without a security token. Ask the patient to refresh their Secure QR Code on their dashboard.'
-          );
+          scannedHealthId = String(parsed.healthId).trim().toUpperCase();
         }
       } catch (err) {
         if (err instanceof BadRequestError) throw err;
         throw new BadRequestError('Invalid MediVault QR code format.');
       }
+    } else if (/^MV-[23456789A-HJ-NP-Z]{4}-[23456789A-HJ-NP-Z]{4}$/i.test(extractedToken)) {
+      scannedHealthId = extractedToken.toUpperCase();
+    }
+
+    // Support scanning the patient's permanent Health ID QR code (zero medical data inside, never grants access by itself)
+    if (scannedHealthId) {
+      const patient = await prisma.patient.findUnique({
+        where: { healthId: scannedHealthId },
+        include: {
+          user: {
+            select: {
+              firstName: true,
+              lastName: true,
+              isActive: true,
+            },
+          },
+        },
+      });
+
+      if (!patient || !patient.user.isActive) {
+        await prisma.auditEvent.create({
+          data: {
+            userId: requestingUser.id,
+            action: 'QR_SCAN_FAILED',
+            resource: 'patients',
+            details: { reason: 'HEALTH_ID_NOT_FOUND', healthId: scannedHealthId, organizationId: member.organizationId },
+            ipAddress,
+            userAgent,
+          },
+        });
+        throw new NotFoundError(`Health ID '${scannedHealthId}' not found or inactive.`);
+      }
+
+      const activeConsent = await prisma.consent.findFirst({
+        where: {
+          patientId: patient.id,
+          grantedTo: member.organizationId,
+          status: 'APPROVED',
+          OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+        },
+        select: { id: true, categories: true, expiresAt: true },
+      });
+
+      await prisma.auditEvent.create({
+        data: {
+          userId: requestingUser.id,
+          action: 'QR_IDENTITY_SCANNED',
+          resource: 'patients',
+          resourceId: patient.id,
+          details: {
+            healthId: patient.healthId,
+            scanType: 'PERMANENT_HEALTH_ID_QR',
+            organizationId: member.organizationId,
+            organizationName: member.organization.name,
+            accessGrantedByScan: false,
+          },
+          ipAddress,
+          userAgent,
+        },
+      });
+
+      return {
+        verified: true,
+        accessGrantedByScan: false,
+        hasCrossHospitalConsent: Boolean(activeConsent),
+        activeConsent,
+        patient: {
+          id: patient.id,
+          healthId: patient.healthId,
+          gender: patient.gender,
+          bloodGroup: patient.bloodGroup,
+          city: patient.city,
+          state: patient.state,
+          user: {
+            firstName: patient.user.firstName,
+            lastName: patient.user.lastName,
+          },
+        },
+        message: activeConsent
+          ? 'Patient verified via permanent Health ID QR. Your hospital already has active patient consent.'
+          : 'Patient identified via permanent Health ID QR. Scanning does not grant medical record access — submit a consent request below.',
+      };
     }
 
     const tokenRecord = await prisma.qrIdentityToken.findUnique({

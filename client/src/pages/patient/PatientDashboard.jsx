@@ -17,8 +17,6 @@ import {
   FaPrint,
   FaSave,
   FaTimes,
-  FaSyncAlt,
-  FaBan,
 } from 'react-icons/fa';
 import './Dashboard.css';
 
@@ -29,9 +27,6 @@ function PatientDashboard() {
   const [stats, setStats] = useState({ totalRecords: 0, encounters: 0, prescriptions: 0 });
   const [patientReports, setPatientReports] = useState([]);
   const [consentStats, setConsentStats] = useState({ activeCount: 0, pendingCount: 0 });
-  const [qrTokenInfo, setQrTokenInfo] = useState(null);
-  const [qrTtlMinutes, setQrTtlMinutes] = useState(1440);
-  const [qrLoading, setQrLoading] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editForm, setEditForm] = useState({
     phone: '',
@@ -70,45 +65,9 @@ function PatientDashboard() {
     }
   };
 
-  const fetchQrToken = async () => {
-    try {
-      const res = await api.get('/patients/qr-token');
-      setQrTokenInfo(res.data?.data || null);
-    } catch {
-      // ignore if unavailable
-    }
-  };
-
   useEffect(() => {
     fetchProfile();
-    fetchQrToken();
   }, []);
-
-  const handleRotateQr = async () => {
-    try {
-      setQrLoading(true);
-      const res = await api.post('/patients/qr-token/rotate', { expiresInMinutes: Number(qrTtlMinutes) });
-      setQrTokenInfo(res.data?.data || null);
-      toast.success('Fresh secure QR identity token generated!');
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to rotate QR token.');
-    } finally {
-      setQrLoading(false);
-    }
-  };
-
-  const handleRevokeQr = async () => {
-    try {
-      setQrLoading(true);
-      await api.patch('/patients/qr-token/revoke');
-      setQrTokenInfo({ status: 'REVOKED', qrCodeData: null });
-      toast.info('Active QR token revoked. Doctors can no longer scan the old QR.');
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to revoke QR token.');
-    } finally {
-      setQrLoading(false);
-    }
-  };
 
   const handleUpdate = async (e) => {
     e.preventDefault();
@@ -271,15 +230,10 @@ function PatientDashboard() {
           </div>
 
           <div className="health-qr-section">
-            {qrTokenInfo?.status === 'REVOKED' ? (
-              <div className="qr-placeholder" style={{ color: '#b91c1c', borderColor: '#fca5a5', background: '#fef2f2' }}>
-                <FaBan size={42} />
-                <span style={{ fontSize: '0.75rem', marginTop: '6px', textAlign: 'center' }}>QR Revoked</span>
-              </div>
-            ) : qrTokenInfo?.qrCodeData || patient?.qrCodeData ? (
+            {patient?.qrCodeData ? (
               <img
-                src={qrTokenInfo?.qrCodeData || patient.qrCodeData}
-                alt="MediVault Patient QR Code"
+                src={patient.qrCodeData}
+                alt="MediVault Permanent Patient QR Code"
                 className="patient-qr-image"
               />
             ) : (
@@ -287,45 +241,7 @@ function PatientDashboard() {
                 <FaQrcode size={64} />
               </div>
             )}
-            <span className="qr-caption">
-              {qrTokenInfo?.status === 'ACTIVE'
-                ? `Secure Token QR (Exp: ${new Date(qrTokenInfo.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`
-                : qrTokenInfo?.status === 'REVOKED'
-                ? 'QR Token Revoked'
-                : 'Identity Verification QR'}
-            </span>
-            <div style={{ display: 'flex', gap: '6px', marginTop: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
-              <select
-                value={qrTtlMinutes}
-                onChange={(e) => setQrTtlMinutes(Number(e.target.value))}
-                style={{ fontSize: '0.72rem', padding: '3px 6px', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.4)' }}
-                title="QR Token Expiry"
-              >
-                <option value={15}>15 min</option>
-                <option value={60}>1 hour</option>
-                <option value={1440}>24 hours</option>
-              </select>
-              <button
-                type="button"
-                className="btn btn-sm btn-outline"
-                style={{ fontSize: '0.72rem', padding: '4px 8px', background: '#fff' }}
-                onClick={handleRotateQr}
-                disabled={qrLoading}
-              >
-                <FaSyncAlt /> New QR
-              </button>
-              {qrTokenInfo?.status !== 'REVOKED' && (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-danger"
-                  style={{ fontSize: '0.72rem', padding: '4px 8px' }}
-                  onClick={handleRevokeQr}
-                  disabled={qrLoading}
-                >
-                  <FaBan /> Revoke
-                </button>
-              )}
-            </div>
+            <span className="qr-caption">Permanent Health ID QR</span>
           </div>
         </div>
 

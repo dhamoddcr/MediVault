@@ -3,9 +3,11 @@
    ═══════════════════════════════════════════════════════════ */
 
 .hero {
-  background: linear-gradient(135deg, #0066cc 0%, #004d99 50%, #003366 100%);
+  background:
+    radial-gradient(circle at 80% 20%, rgba(128, 208, 255, 0.18) 0%, transparent 45%),
+    linear-gradient(135deg, #003a9b 0%, #0f62fe 52%, #0043ce 100%);
   color: #fff;
-  padding: 80px 0 100px;
+  padding: 88px 0 108px;
   position: relative;
   overflow: hidden;
 }

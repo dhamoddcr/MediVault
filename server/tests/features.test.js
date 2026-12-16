@@ -162,7 +162,18 @@ async function runTests() {
       body: { qrData: qrRotate.data.data.qrPayload },
     });
     assert.equal(revokedScan.status, 401, 'Revoked token must be rejected');
-    console.log('✅ PASS: Feature 2 — Doctor QR Code Scanner (opaque token, scan-only isolation, consent flow, rotation, revocation)');
+
+    // Permanent Health ID QR scan (used by PatientDashboard card) also verifies identity without granting access
+    const permScan = await req('/patients/qr-scan', {
+      method: 'POST',
+      token: docToken,
+      body: { qrData: JSON.stringify({ platform: 'MediVault', healthId: patHealthId }) },
+    });
+    assert.equal(permScan.status, 200);
+    assert.equal(permScan.data.data.verified, true);
+    assert.equal(permScan.data.data.accessGrantedByScan, false);
+    assert.equal(permScan.data.data.patient.healthId, patHealthId);
+    console.log('✅ PASS: Feature 2 — Doctor QR Code Scanner (opaque token + permanent QR, scan-only isolation, consent flow, rotation, revocation)');
 
     // ─── FEATURE 3: GLOBAL HEALTH NEWS & UPDATES ──────────────────────
     const cats = await req('/news/categories', { token: patToken });

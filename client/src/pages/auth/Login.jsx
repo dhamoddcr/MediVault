@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { getApiErrorMessage } from '../../services/api';
 import { toast } from 'react-toastify';
-import { FaEnvelope, FaLock, FaHospital, FaKey } from 'react-icons/fa';
+import { FaEnvelope, FaLock, FaHospital } from 'react-icons/fa';
 import './Auth.css';
 
 function Login() {
@@ -14,10 +14,6 @@ function Login() {
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
-
-  const setDemoCredentials = (email, password) => {
-    setFormData({ email, password });
   };
 
   const handleSubmit = async (e) => {
@@ -102,43 +98,6 @@ function Login() {
             {loading ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
-
-        {/* Demo Accounts Quick-Select */}
-        <div className="demo-accounts-box">
-          <div className="demo-accounts-title">
-            <FaKey /> Demo Role Accounts (Click to Fill):
-          </div>
-          <div className="demo-chips">
-            <button
-              type="button"
-              className="demo-chip"
-              onClick={() => setDemoCredentials('admin@medivault.com', 'Admin@123456')}
-            >
-              Super Admin
-            </button>
-            <button
-              type="button"
-              className="demo-chip"
-              onClick={() => setDemoCredentials('dr.sharma@apollo.com', 'Doctor@123456')}
-            >
-              Doctor
-            </button>
-            <button
-              type="button"
-              className="demo-chip"
-              onClick={() => setDemoCredentials('hospital.admin@apollo.com', 'Hospital@123456')}
-            >
-              Hospital Admin
-            </button>
-            <button
-              type="button"
-              className="demo-chip"
-              onClick={() => setDemoCredentials('lab.tech@apollo.com', 'LabTech@123456')}
-            >
-              Lab Tech
-            </button>
-          </div>
-        </div>
 
         <div className="auth-footer">
           <p>
