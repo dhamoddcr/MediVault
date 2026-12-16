@@ -1,8 +1,11 @@
 /**
  * Patient Module - Business Logic Service
  */
+import crypto from 'node:crypto';
+import QRCode from 'qrcode';
 import prisma from '../../config/database.js';
-import { NotFoundError, BadRequestError } from '../../utils/errors.js';
+import { getVerifiedMember } from '../../utils/clinicalHelpers.js';
+import { NotFoundError, BadRequestError, UnauthorizedError } from '../../utils/errors.js';
 
 class PatientService {
   /**
@@ -287,6 +290,296 @@ class PatientService {
       recommendation: hasDuplicate
         ? 'A registered Health ID may already exist for this patient. Please verify before creating a new identity.'
         : 'No duplicate patient record detected. Safe to register new Health ID.',
+    };
+  }
+
+  /**
+   * 6. Build QR image containing ONLY an opaque, non-guessable token (ZERO private medical info or PII)
+   */
+  async buildSecureQrImage(token) {
+    const payload = JSON.stringify({
+      platform: 'MediVault',
+      type: 'MV_IDENTITY_QR',
+      qrToken: token,
+    });
+    const qrCodeData = await QRCode.toDataURL(payload, {
+      errorCorrectionLevel: 'H',
+      margin: 2,
+      width: 300,
+    });
+    return { payload, qrCodeData };
+  }
+
+  /**
+   * 7. Get active secure QR identity token for logged-in patient (or create one automatically)
+   */
+  async getOrCreateQrToken(userId) {
+    const patient = await prisma.patient.findUnique({ where: { userId } });
+    if (!patient) {
+      throw new NotFoundError('Patient record not found.');
+    }
+
+    const active = await prisma.qrIdentityToken.findFirst({
+      where: {
+        patientId: patient.id,
+        isRevoked: false,
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (active) {
+      const { payload, qrCodeData } = await this.buildSecureQrImage(active.token);
+      return {
+        status: 'ACTIVE',
+        tokenId: active.id,
+        qrToken: active.token,
+        expiresAt: active.expiresAt,
+        lastScannedAt: active.lastScannedAt,
+        qrPayload: payload,
+        qrCodeData,
+      };
+    }
+
+    return this.rotateQrToken(userId, 1440);
+  }
+
+  /**
+   * 8. Generate / rotate a fresh non-guessable QR identity token (revoking prior active tokens)
+   */
+  async rotateQrToken(userId, expiresInMinutes = 1440, ipAddress = null, userAgent = null) {
+    const patient = await prisma.patient.findUnique({ where: { userId } });
+    if (!patient) {
+      throw new NotFoundError('Patient record not found.');
+    }
+
+    const token = crypto.randomBytes(32).toString('hex');
+    const expiresAt = new Date(Date.now() + expiresInMinutes * 60 * 1000);
+
+    const created = await prisma.$transaction(async (tx) => {
+      await tx.qrIdentityToken.updateMany({
+        where: { patientId: patient.id, isRevoked: false },
+        data: { isRevoked: true, revokedAt: new Date() },
+      });
+
+      const record = await tx.qrIdentityToken.create({
+        data: {
+          patientId: patient.id,
+          token,
+          expiresAt,
+        },
+      });
+
+      await tx.auditEvent.create({
+        data: {
+          userId,
+          action: 'QR_TOKEN_GENERATED',
+          resource: 'qr_identity_tokens',
+          resourceId: record.id,
+          details: { expiresAt, expiresInMinutes },
+          ipAddress,
+          userAgent,
+        },
+      });
+
+      return record;
+    });
+
+    const { payload, qrCodeData } = await this.buildSecureQrImage(created.token);
+    return {
+      status: 'ACTIVE',
+      tokenId: created.id,
+      qrToken: created.token,
+      expiresAt: created.expiresAt,
+      lastScannedAt: null,
+      qrPayload: payload,
+      qrCodeData,
+    };
+  }
+
+  /**
+   * 9. Revoke all active QR identity tokens for the patient
+   */
+  async revokeQrTokens(userId, ipAddress = null, userAgent = null) {
+    const patient = await prisma.patient.findUnique({ where: { userId } });
+    if (!patient) {
+      throw new NotFoundError('Patient record not found.');
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      const updated = await tx.qrIdentityToken.updateMany({
+        where: { patientId: patient.id, isRevoked: false },
+        data: { isRevoked: true, revokedAt: new Date() },
+      });
+
+      await tx.auditEvent.create({
+        data: {
+          userId,
+          action: 'QR_TOKEN_REVOKED',
+          resource: 'patients',
+          resourceId: patient.id,
+          details: { revokedCount: updated.count },
+          ipAddress,
+          userAgent,
+        },
+      });
+
+      return updated;
+    });
+
+    return {
+      status: 'REVOKED',
+      revokedCount: result.count,
+      message: 'All active QR tokens have been revoked. Generate a new QR code when needed.',
+    };
+  }
+
+  /**
+   * 10. Doctor / Verified Staff scans patient's secure QR token
+   * Strictly identifies the patient ONLY — NEVER grants access to medical records.
+   */
+  async scanQrIdentity(qrData, requestingUser, ipAddress = null, userAgent = null) {
+    const member = await getVerifiedMember(requestingUser.id);
+
+    let extractedToken = qrData.trim();
+    if (extractedToken.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(extractedToken);
+        if (parsed.qrToken) {
+          extractedToken = String(parsed.qrToken).trim();
+        } else if (parsed.healthId) {
+          throw new BadRequestError(
+            'Legacy static QR detected without a security token. Ask the patient to refresh their Secure QR Code on their dashboard.'
+          );
+        }
+      } catch (err) {
+        if (err instanceof BadRequestError) throw err;
+        throw new BadRequestError('Invalid MediVault QR code format.');
+      }
+    }
+
+    const tokenRecord = await prisma.qrIdentityToken.findUnique({
+      where: { token: extractedToken },
+      include: {
+        patient: {
+          include: {
+            user: {
+              select: {
+                firstName: true,
+                lastName: true,
+                isActive: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!tokenRecord) {
+      await prisma.auditEvent.create({
+        data: {
+          userId: requestingUser.id,
+          action: 'QR_SCAN_FAILED',
+          resource: 'qr_identity_tokens',
+          details: { reason: 'TOKEN_NOT_FOUND', organizationId: member.organizationId },
+          ipAddress,
+          userAgent,
+        },
+      });
+      throw new NotFoundError('Unrecognized or invalid MediVault QR token.');
+    }
+
+    if (tokenRecord.isRevoked) {
+      await prisma.auditEvent.create({
+        data: {
+          userId: requestingUser.id,
+          action: 'QR_SCAN_FAILED',
+          resource: 'qr_identity_tokens',
+          resourceId: tokenRecord.id,
+          details: { reason: 'TOKEN_REVOKED', patientId: tokenRecord.patientId },
+          ipAddress,
+          userAgent,
+        },
+      });
+      throw new UnauthorizedError('This QR code has been revoked by the patient.');
+    }
+
+    if (tokenRecord.expiresAt <= new Date()) {
+      await prisma.auditEvent.create({
+        data: {
+          userId: requestingUser.id,
+          action: 'QR_SCAN_FAILED',
+          resource: 'qr_identity_tokens',
+          resourceId: tokenRecord.id,
+          details: { reason: 'TOKEN_EXPIRED', patientId: tokenRecord.patientId },
+          ipAddress,
+          userAgent,
+        },
+      });
+      throw new UnauthorizedError('This QR code has expired. Ask the patient to generate a fresh QR code.');
+    }
+
+    const patient = tokenRecord.patient;
+    if (!patient || !patient.user.isActive) {
+      throw new NotFoundError('Patient account is inactive or unavailable.');
+    }
+
+    // Check existing consent status without returning ANY clinical data
+    const activeConsent = await prisma.consent.findFirst({
+      where: {
+        patientId: patient.id,
+        grantedTo: member.organizationId,
+        status: 'APPROVED',
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+      },
+      select: { id: true, categories: true, expiresAt: true },
+    });
+
+    await prisma.$transaction([
+      prisma.qrIdentityToken.update({
+        where: { id: tokenRecord.id },
+        data: { lastScannedAt: new Date() },
+      }),
+      prisma.auditEvent.create({
+        data: {
+          userId: requestingUser.id,
+          action: 'QR_IDENTITY_SCANNED',
+          resource: 'patients',
+          resourceId: patient.id,
+          details: {
+            healthId: patient.healthId,
+            tokenId: tokenRecord.id,
+            organizationId: member.organizationId,
+            organizationName: member.organization.name,
+            accessGrantedByScan: false,
+          },
+          ipAddress,
+          userAgent,
+        },
+      }),
+    ]);
+
+    return {
+      verified: true,
+      accessGrantedByScan: false,
+      hasCrossHospitalConsent: Boolean(activeConsent),
+      activeConsent,
+      tokenExpiresAt: tokenRecord.expiresAt,
+      patient: {
+        id: patient.id,
+        healthId: patient.healthId,
+        gender: patient.gender,
+        bloodGroup: patient.bloodGroup,
+        city: patient.city,
+        state: patient.state,
+        user: {
+          firstName: patient.user.firstName,
+          lastName: patient.user.lastName,
+        },
+      },
+      message: activeConsent
+        ? 'Patient verified via secure QR. Your hospital already has active patient consent.'
+        : 'Patient identified via secure QR. Scanning does not grant medical record access — submit a consent request below.',
     };
   }
 }

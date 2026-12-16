@@ -27,6 +27,8 @@ import consentRoutes from './modules/consent/consent.routes.js';
 import notificationRoutes from './modules/notification/notification.routes.js';
 import adminRoutes from './modules/admin/admin.routes.js';
 import auditRoutes from './modules/audit/audit.routes.js';
+import assistantRoutes from './modules/assistant/assistant.routes.js';
+import newsRoutes from './modules/news/news.routes.js';
 
 const app = express();
 
@@ -109,6 +111,8 @@ app.use('/api/v1/consents', consentRoutes);
 app.use('/api/v1/notifications', notificationRoutes);
 app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/audit', auditRoutes);
+app.use('/api/v1/assistant', assistantRoutes);
+app.use('/api/v1/news', newsRoutes);
 
 // ─── 404 Handler ───────────────────────────────────────────────
 app.use(notFoundHandler);

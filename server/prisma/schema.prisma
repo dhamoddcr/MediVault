@@ -34,6 +34,7 @@ model User {
   patient                Patient?
   organizationMembers    OrganizationMember[]
   auditEvents            AuditEvent[]
+  newsBookmarks          NewsBookmark[]
 
   @@map("users")
 }
@@ -83,6 +84,7 @@ model Patient {
   consents          Consent[]
   accessRequests    AccessRequest[]
   notifications     Notification[]
+  qrTokens          QrIdentityToken[]
 
   @@map("patients")
 }
@@ -566,4 +568,47 @@ model Notification {
 
   @@index([patientId, isRead])
   @@map("notifications")
+}
+
+// ═══════════════════════════════════════════════════════════
+// SECURE QR IDENTITY TOKENS & HEALTH NEWS BOOKMARKS
+// ═══════════════════════════════════════════════════════════
+
+/// Cryptographically random, expirable & revocable QR identity tokens (contain zero PII)
+model QrIdentityToken {
+  id            String    @id @default(uuid()) @db.Uuid
+  patientId     String    @map("patient_id") @db.Uuid
+  token         String    @unique @db.VarChar(128)
+  expiresAt     DateTime  @map("expires_at")
+  isRevoked     Boolean   @default(false) @map("is_revoked")
+  revokedAt     DateTime? @map("revoked_at")
+  lastScannedAt DateTime? @map("last_scanned_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  // Relations
+  patient       Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId, isRevoked])
+  @@map("qr_identity_tokens")
+}
+
+/// Bookmarked global health news articles for patients and doctors
+model NewsBookmark {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  articleUrl  String    @map("article_url") @db.VarChar(1000)
+  title       String    @db.VarChar(500)
+  summary     String?   @db.Text
+  category    String    @db.VarChar(120)
+  sourceName  String    @map("source_name") @db.VarChar(200)
+  imageUrl    String?   @map("image_url") @db.VarChar(1000)
+  publishedAt DateTime? @map("published_at")
+  isOfficial  Boolean   @default(false) @map("is_official")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  // Relations
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, articleUrl])
+  @@map("news_bookmarks")
 }

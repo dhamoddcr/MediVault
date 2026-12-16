@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import { toast } from 'react-toastify';
 import PatientSearch from '../../components/patient/PatientSearch';
+import DoctorQrScanner from '../../components/patient/DoctorQrScanner';
 import MedicalTimeline from '../../components/medicalrecord/MedicalTimeline';
 import {
   FaStethoscope,
@@ -227,11 +228,18 @@ function DoctorDashboard() {
           </div>
         </div>
 
-        {/* Patient Search */}
+        {/* Patient Search & Secure QR Code Scanner */}
         <PatientSearch
           onSelectPatient={(patient) => {
             setActivePatient(patient);
             setActiveEncounter(null);
+          }}
+        />
+        <DoctorQrScanner
+          onPatientScanned={(patient) => {
+            setActivePatient(patient);
+            setActiveEncounter(null);
+            setTimelineKey((k) => k + 1);
           }}
         />
 

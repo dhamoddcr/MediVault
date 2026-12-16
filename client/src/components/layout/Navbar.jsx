@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { FaHospital, FaSignOutAlt, FaUser, FaPlusSquare } from 'react-icons/fa';
+import { FaHospital, FaSignOutAlt, FaUser, FaPlusSquare, FaGlobe } from 'react-icons/fa';
 import './Navbar.css';
 
 function Navbar() {
@@ -43,6 +43,9 @@ function Navbar() {
             <>
               <Link to={getDashboardPath()} className="nav-link">
                 Dashboard
+              </Link>
+              <Link to="/health-news" className="nav-link" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                <FaGlobe /> Health News
               </Link>
               <div className="nav-user">
                 <FaUser className="nav-user-icon" />

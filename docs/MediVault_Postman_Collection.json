@@ -107,6 +107,94 @@
         { "name": "Super Admin Stats", "request": { "method": "GET", "url": "{{baseUrl}}/admin/stats" } },
         { "name": "Super Admin Audit Logs", "request": { "method": "GET", "url": "{{baseUrl}}/audit" } }
       ]
+    },
+    {
+      "name": "6. AI Health Guidance Assistant",
+      "item": [
+        {
+          "name": "Get AI Symptom Guidance",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/assistant/guidance",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"SYMPTOM_GUIDANCE\",\n  \"symptoms\": \"Mild fever and persistent cough for 3 days\",\n  \"message\": \"What general precautions should I follow and which specialist should I consult?\"\n}"
+            }
+          }
+        },
+        { "name": "List Recorded Allergies", "request": { "method": "GET", "url": "{{baseUrl}}/assistant/allergies" } },
+        {
+          "name": "Record Allergy",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/assistant/allergies",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"allergen\": \"Penicillin\",\n  \"reaction\": \"Skin rash\",\n  \"severity\": \"MODERATE\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Doctor QR Code Scanner & Tokens",
+      "item": [
+        { "name": "Patient Get Active QR Token", "request": { "method": "GET", "url": "{{baseUrl}}/patients/qr-token" } },
+        {
+          "name": "Patient Rotate QR Token",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/patients/qr-token/rotate",
+            "body": { "mode": "raw", "raw": "{\n  \"expiresInMinutes\": 60\n}" }
+          }
+        },
+        { "name": "Patient Revoke QR Token", "request": { "method": "PATCH", "url": "{{baseUrl}}/patients/qr-token/revoke" } },
+        {
+          "name": "Doctor Scan Patient QR",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/patients/qr-scan",
+            "body": { "mode": "raw", "raw": "{\n  \"qrData\": \"{\\\"platform\\\":\\\"MediVault\\\",\\\"type\\\":\\\"MV_IDENTITY_QR\\\",\\\"qrToken\\\":\\\"PASTE_TOKEN_HERE\\\"}\"\n}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Global Health News & Updates",
+      "item": [
+        { "name": "Get News Categories", "request": { "method": "GET", "url": "{{baseUrl}}/news/categories" } },
+        { "name": "Get Official Health Alerts", "request": { "method": "GET", "url": "{{baseUrl}}/news/alerts" } },
+        { "name": "Get News Feed (Filtered)", "request": { "method": "GET", "url": "{{baseUrl}}/news?category=WHO%20Official%20Announcements&page=1&limit=9" } },
+        { "name": "Get My News Bookmarks", "request": { "method": "GET", "url": "{{baseUrl}}/news/bookmarks" } },
+        {
+          "name": "Bookmark News Article",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/news/bookmarks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://www.who.int/news\",\n  \"title\": \"WHO Global Public Health Update\",\n  \"category\": \"WHO Official Announcements\",\n  \"sourceName\": \"World Health Organization (WHO)\",\n  \"isOfficial\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "AI Summarize & Translate News",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/news/ai-summary",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"WHO Global Public Health Update\",\n  \"summary\": \"WHO issues updated seasonal immunization recommendations.\",\n  \"sourceName\": \"World Health Organization (WHO)\",\n  \"url\": \"https://www.who.int/news\",\n  \"targetLanguage\": \"Kannada\"\n}"
+            }
+          }
+        }
+      ]
     }
   ]
 }

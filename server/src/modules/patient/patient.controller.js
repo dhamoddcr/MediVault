@@ -52,6 +52,52 @@ export class PatientController {
     const result = await patientService.detectDuplicates(req.body);
     return ApiResponse.success(res, result, 'Duplicate identity analysis completed');
   });
+
+  /**
+   * GET /api/v1/patients/qr-token (Patient gets active secure QR identity token)
+   */
+  getQrToken = asyncHandler(async (req, res) => {
+    const result = await patientService.getOrCreateQrToken(req.user.id);
+    return ApiResponse.success(res, result, 'Secure QR identity token retrieved');
+  });
+
+  /**
+   * POST /api/v1/patients/qr-token/rotate (Patient rotates QR identity token)
+   */
+  rotateQrToken = asyncHandler(async (req, res) => {
+    const result = await patientService.rotateQrToken(
+      req.user.id,
+      req.body.expiresInMinutes,
+      req.ip,
+      req.headers['user-agent']
+    );
+    return ApiResponse.created(res, result, 'New secure QR identity token generated');
+  });
+
+  /**
+   * PATCH /api/v1/patients/qr-token/revoke (Patient revokes active QR tokens)
+   */
+  revokeQrToken = asyncHandler(async (req, res) => {
+    const result = await patientService.revokeQrTokens(
+      req.user.id,
+      req.ip,
+      req.headers['user-agent']
+    );
+    return ApiResponse.success(res, result, 'QR identity token revoked');
+  });
+
+  /**
+   * POST /api/v1/patients/qr-scan (Doctor scans patient's secure QR token)
+   */
+  scanQrIdentity = asyncHandler(async (req, res) => {
+    const result = await patientService.scanQrIdentity(
+      req.body.qrData,
+      req.user,
+      req.ip,
+      req.headers['user-agent']
+    );
+    return ApiResponse.success(res, result, result.message);
+  });
 }
 
 export default new PatientController();

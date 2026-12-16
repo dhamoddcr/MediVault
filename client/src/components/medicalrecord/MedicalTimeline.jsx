@@ -26,7 +26,7 @@ const RECORD_META = {
   DOCUMENT: { label: 'Document', icon: <FaFilePdf />, color: '#475569', bg: '#f1f5f9' },
 };
 
-function MedicalTimeline({ mode = 'patient', patientHealthId = null, onStatsLoaded = null }) {
+function MedicalTimeline({ mode = 'patient', patientHealthId = null, onStatsLoaded = null, onTimelineLoaded = null }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState('timeline'); // 'timeline' | 'compare'
@@ -66,6 +66,9 @@ function MedicalTimeline({ mode = 'patient', patientHealthId = null, onStatsLoad
       setData(res.data?.data);
       if (onStatsLoaded && res.data?.data?.stats) {
         onStatsLoaded(res.data.data.stats);
+      }
+      if (onTimelineLoaded && res.data?.data?.timeline) {
+        onTimelineLoaded(res.data.data.timeline);
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to load medical history.');

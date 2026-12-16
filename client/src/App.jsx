@@ -15,6 +15,7 @@ import PatientDashboard from './pages/patient/PatientDashboard';
 import DoctorDashboard from './pages/doctor/DoctorDashboard';
 import HospitalDashboard from './pages/hospital/HospitalDashboard';
 import AdminDashboard from './pages/admin/AdminDashboard';
+import HealthNewsPage from './pages/news/HealthNewsPage';
 import Unauthorized from './pages/Unauthorized';
 import NotFound from './pages/NotFound';
 
@@ -76,6 +77,26 @@ function App() {
             element={
               <ProtectedRoute roles={['SUPER_ADMIN']}>
                 <AdminDashboard />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* MediVault – Global Health News & Updates (Patients, Doctors & Staff) */}
+          <Route
+            path="/health-news"
+            element={
+              <ProtectedRoute
+                roles={[
+                  'PATIENT',
+                  'DOCTOR',
+                  'HOSPITAL_ADMIN',
+                  'LAB_PROFESSIONAL',
+                  'RADIOLOGY_PROFESSIONAL',
+                  'OTHER_PROFESSIONAL',
+                  'SUPER_ADMIN',
+                ]}
+              >
+                <HealthNewsPage />
               </ProtectedRoute>
             }
           />

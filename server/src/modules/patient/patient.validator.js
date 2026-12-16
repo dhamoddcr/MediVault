@@ -35,3 +35,13 @@ export const duplicateCheckSchema = Joi.object({
   phone: Joi.string().trim().allow(null, '').optional(),
   email: Joi.string().trim().email().allow(null, '').optional(),
 });
+
+export const rotateQrSchema = Joi.object({
+  expiresInMinutes: Joi.number().integer().min(5).max(43200).default(1440),
+});
+
+export const scanQrSchema = Joi.object({
+  qrData: Joi.string().trim().min(10).max(2000).required().messages({
+    'string.empty': 'Scanned QR payload or token is required',
+  }),
+});
