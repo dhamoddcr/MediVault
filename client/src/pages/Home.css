@@ -53,14 +53,28 @@
   flex-wrap: wrap;
 }
 
-.hero-actions .btn-outline {
-  color: #fff;
-  border-color: #fff;
+.hero-actions .btn-primary {
+  background: #ffffff;
+  color: var(--primary-dark);
+  box-shadow: 0 8px 20px rgba(0, 20, 60, 0.22);
 }
 
-.hero-actions .btn-outline:hover {
-  background: #fff;
+.hero-actions .btn-primary:hover:not(:disabled) {
+  background: #eff6ff;
   color: var(--primary-dark);
+  transform: translateY(-2px);
+}
+
+.hero-actions .btn-outline {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.85);
+}
+
+.hero-actions .btn-outline:hover:not(:disabled) {
+  background-color: #ffffff;
+  color: var(--primary-dark);
+  border-color: #ffffff;
 }
 
 /* ─── Features ──────────────────────────────────────────── */
