@@ -12,9 +12,11 @@ import {
   FaIdCard,
 } from 'react-icons/fa';
 
-const SCANNER_ELEMENT_ID = 'medivault-doctor-qr-reader';
-
-function DoctorQrScanner({ onPatientScanned }) {
+function DoctorQrScanner({
+  onPatientScanned,
+  scannerId = 'medivault-qr-reader',
+  subtitle = "Scan the patient's permanent MediVault QR code via camera or image to auto-fill their Health ID (no typing needed).",
+}) {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [cameraActive, setCameraActive] = useState(false);
   const [manualInput, setManualInput] = useState('');
@@ -72,7 +74,7 @@ function DoctorQrScanner({ onPatientScanned }) {
     setTimeout(async () => {
       try {
         await stopCamera();
-        const qr = new Html5Qrcode(SCANNER_ELEMENT_ID);
+        const qr = new Html5Qrcode(scannerId);
         html5QrRef.current = qr;
         setCameraActive(true);
 
@@ -103,7 +105,7 @@ function DoctorQrScanner({ onPatientScanned }) {
     try {
       setScannerOpen(true);
       await stopCamera();
-      const qr = new Html5Qrcode(SCANNER_ELEMENT_ID);
+      const qr = new Html5Qrcode(scannerId);
       const decodedText = await qr.scanFile(file, true);
       await qr.clear();
       await verifyScannedPayload(decodedText);
@@ -120,14 +122,14 @@ function DoctorQrScanner({ onPatientScanned }) {
   };
 
   return (
-    <div className="card" style={{ marginTop: '16px', borderLeft: '4px solid var(--secondary)' }}>
+    <div className="card" style={{ marginTop: '16px', marginBottom: '20px', borderLeft: '4px solid var(--secondary)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <h4 style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--primary)' }}>
             <FaQrcode /> Secure Patient QR Code Scanner
           </h4>
           <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
-            Scan the patient&apos;s MediVault QR code via mobile/desktop camera to identify their Health ID and send a consent request.
+            {subtitle}
           </p>
         </div>
 
@@ -171,7 +173,7 @@ function DoctorQrScanner({ onPatientScanned }) {
         <div style={{ marginTop: '16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
           <div>
             <div
-              id={SCANNER_ELEMENT_ID}
+              id={scannerId}
               style={{
                 width: '100%',
                 minHeight: cameraActive ? '260px' : '10px',

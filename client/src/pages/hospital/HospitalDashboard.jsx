@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import PatientSearch from '../../components/patient/PatientSearch';
-import api from '../../services/api';
+import DoctorQrScanner from '../../components/patient/DoctorQrScanner';
+import api, { getApiErrorMessage } from '../../services/api';
 import { toast } from 'react-toastify';
 import {
   FaUserPlus,
@@ -12,6 +13,8 @@ import {
   FaXRay,
   FaTrash,
   FaUpload,
+  FaFilePdf,
+  FaCheckCircle,
 } from 'react-icons/fa';
 
 function HospitalDashboard() {
@@ -72,6 +75,9 @@ function HospitalDashboard() {
   const [labFile, setLabFile] = useState(null);
   const [uploadingLab, setUploadingLab] = useState(false);
 
+  // Scanned / selected patient shared across intake & all upload forms
+  const [selectedPatient, setSelectedPatient] = useState(null);
+
   // Radiology Report Upload state
   const [radForm, setRadForm] = useState({
     patientHealthId: '',
@@ -86,6 +92,24 @@ function HospitalDashboard() {
   });
   const [radFile, setRadFile] = useState(null);
   const [uploadingRad, setUploadingRad] = useState(false);
+
+  // General Medical Document Upload state (Discharge Summary, ECG, Vaccination, etc.)
+  const [docForm, setDocForm] = useState({
+    patientHealthId: '',
+    category: 'Discharge Summary',
+    title: '',
+    description: '',
+  });
+  const [docFile, setDocFile] = useState(null);
+  const [uploadingDoc, setUploadingDoc] = useState(false);
+
+  const handlePatientIdentified = (patient) => {
+    if (!patient?.healthId) return;
+    setSelectedPatient(patient);
+    setLabForm((prev) => ({ ...prev, patientHealthId: patient.healthId }));
+    setRadForm((prev) => ({ ...prev, patientHealthId: patient.healthId }));
+    setDocForm((prev) => ({ ...prev, patientHealthId: patient.healthId }));
+  };
 
   const fetchDepartments = async () => {
     if (!orgId) return;
@@ -223,9 +247,36 @@ function HospitalDashboard() {
       toast.success(`Radiology report '${radForm.studyName}' uploaded to patient MediVault!`);
       setRadFile(null);
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to upload radiology report.');
+      toast.error(getApiErrorMessage(err, 'Failed to upload radiology report.'));
     } finally {
       setUploadingRad(false);
+    }
+  };
+
+  const handleUploadDoc = async (e) => {
+    e.preventDefault();
+    if (!docFile) {
+      toast.warn('Please attach a PDF or image document to upload.');
+      return;
+    }
+    setUploadingDoc(true);
+    try {
+      const fd = new FormData();
+      Object.entries(docForm).forEach(([k, v]) => {
+        if (v) fd.append(k, v);
+      });
+      fd.append('file', docFile);
+
+      await api.post('/documents', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      toast.success(`Document '${docForm.title}' uploaded to patient MediVault!`);
+      setDocForm((prev) => ({ ...prev, title: '', description: '' }));
+      setDocFile(null);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to upload medical document.'));
+    } finally {
+      setUploadingDoc(false);
     }
   };
 
@@ -272,6 +323,53 @@ function HospitalDashboard() {
           </div>
         </div>
 
+        {/* Shared Patient QR Scanner for All Staff & Diagnostic Uploads */}
+        {(activeTab === 'overview' || activeTab === 'diagnostics') && (
+          <>
+            <DoctorQrScanner
+              scannerId="medivault-hospital-qr-reader"
+              subtitle="Scan the patient's permanent MediVault QR code to auto-fill their Health ID into all report & document upload forms (no typing required)."
+              onPatientScanned={(patient) => handlePatientIdentified(patient)}
+            />
+            {selectedPatient && (
+              <div
+                className="card"
+                style={{
+                  marginBottom: '20px',
+                  background: '#f0fdf4',
+                  border: '1.5px solid var(--secondary)',
+                  padding: '14px 18px',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '10px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                  <FaCheckCircle style={{ color: 'var(--secondary)' }} />
+                  <strong>
+                    Active Patient for Upload: {selectedPatient.user?.firstName} {selectedPatient.user?.lastName}
+                  </strong>
+                  <span className="badge badge-info" style={{ fontFamily: 'monospace' }}>
+                    {selectedPatient.healthId}
+                  </span>
+                  <span style={{ fontSize: '0.84rem', color: '#166534' }}>
+                    Health ID auto-filled in upload forms below.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline"
+                  onClick={() => setSelectedPatient(null)}
+                >
+                  Clear Selection
+                </button>
+              </div>
+            )}
+          </>
+        )}
+
         {/* Tab 1: Overview & Intake */}
         {activeTab === 'overview' && (
           <>
@@ -300,7 +398,7 @@ function HospitalDashboard() {
               </div>
             </div>
 
-            <PatientSearch />
+            <PatientSearch onSelectPatient={handlePatientIdentified} />
 
             {/* Duplicate Detector */}
             <div className="card" style={{ marginTop: '24px' }}>
@@ -680,6 +778,82 @@ function HospitalDashboard() {
                 </form>
               </div>
             )}
+
+            {/* General Medical Document Upload Card */}
+            <div className="card">
+              <h3 style={{ marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px', color: '#334155' }}>
+                <FaFilePdf /> Upload General Medical Document
+              </h3>
+              <form onSubmit={handleUploadDoc}>
+                <div className="form-row">
+                  <div className="form-group">
+                    <label>Patient Health ID *</label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      placeholder="Scan QR above or enter MV-XXXX-XXXX"
+                      value={docForm.patientHealthId}
+                      onChange={(e) => setDocForm({ ...docForm, patientHealthId: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>Document Category *</label>
+                    <select
+                      className="form-control"
+                      value={docForm.category}
+                      onChange={(e) => setDocForm({ ...docForm, category: e.target.value })}
+                    >
+                      <option value="Discharge Summary">Discharge Summary</option>
+                      <option value="ECG">ECG Report</option>
+                      <option value="EEG">EEG Report</option>
+                      <option value="Surgery Report">Surgery / Procedure Report</option>
+                      <option value="Vaccination">Vaccination Certificate</option>
+                      <option value="Referral">Specialist Referral</option>
+                      <option value="Other">Other Clinical Document</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label>Document Title *</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    placeholder="e.g. Cardiology Discharge Summary"
+                    value={docForm.title}
+                    onChange={(e) => setDocForm({ ...docForm, title: e.target.value })}
+                    required
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>Notes / Description</label>
+                  <textarea
+                    className="form-control"
+                    rows={2}
+                    placeholder="Optional clinical context..."
+                    value={docForm.description}
+                    onChange={(e) => setDocForm({ ...docForm, description: e.target.value })}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>Attach Medical File (PDF / Image) *</label>
+                  <input
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png"
+                    className="form-control"
+                    onChange={(e) => setDocFile(e.target.files[0])}
+                    required
+                  />
+                </div>
+
+                <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={uploadingDoc}>
+                  <FaUpload /> {uploadingDoc ? 'Uploading Document...' : 'Upload Medical Document'}
+                </button>
+              </form>
+            </div>
           </div>
         )}
 

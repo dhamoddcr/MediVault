@@ -173,7 +173,23 @@ async function runTests() {
     assert.equal(permScan.data.data.verified, true);
     assert.equal(permScan.data.data.accessGrantedByScan, false);
     assert.equal(permScan.data.data.patient.healthId, patHealthId);
-    console.log('✅ PASS: Feature 2 — Doctor QR Code Scanner (opaque token + permanent QR, scan-only isolation, consent flow, rotation, revocation)');
+
+    // Lab Tech / Hospital staff can also scan the permanent QR to auto-fill Health ID for file uploads
+    const labLogin = await req('/auth/login', {
+      method: 'POST',
+      body: { email: 'lab.tech@apollo.com', password: 'LabTech@123456' },
+    });
+    assert.equal(labLogin.status, 200);
+    const labScan = await req('/patients/qr-scan', {
+      method: 'POST',
+      token: labLogin.data.data.token,
+      body: { qrData: JSON.stringify({ platform: 'MediVault', healthId: patHealthId }) },
+    });
+    assert.equal(labScan.status, 200);
+    assert.equal(labScan.data.data.verified, true);
+    assert.equal(labScan.data.data.accessGrantedByScan, false);
+    assert.equal(labScan.data.data.patient.healthId, patHealthId);
+    console.log('✅ PASS: Feature 2 — Doctor & Staff QR Code Scanner (opaque token + permanent QR, scan-only isolation, consent flow, rotation, revocation)');
 
     // ─── FEATURE 3: GLOBAL HEALTH NEWS & UPDATES ──────────────────────
     const cats = await req('/news/categories', { token: patToken });
